@@ -236,7 +236,8 @@ geocheck [options]
   -4, --ipv4              test IPv4 only
   -6, --ipv6              test IPv6 only
   -i, --interface IF|IP   bind all traffic to an interface name or a local source address
-  -p, --proxy HOST:PORT   route checks through a SOCKS5 proxy
+  -p, --proxy HOST:PORT   route checks through a SOCKS5 proxy; path tracing
+                          is skipped, a proxy cannot carry it
       --doh MODE          DoH resolver: auto (default), off, or an https:// URL
   -t, --timeout SEC       per-request timeout (default 8)
   -g, --group GROUP       geo groups to run: all, services, geoip, cdn
@@ -256,7 +257,8 @@ geocheck [options]
                           URL ($GEOCHECK_TWITCH_CHANNEL)
       --kinopub-token T   kinopub access token, to also test the kino.watch
                           player ($GEOCHECK_KINOPUB_TOKEN)
-      --mask              mask the public address in the output
+      --mask              mask the public address in the output; the hops of
+                          a trace stay visible
   -j, --json              emit JSON
       --svg FILE          write the report as a self-contained SVG (- for stdout)
       --svg-base64        write that SVG base64-encoded to stdout

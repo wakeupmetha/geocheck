@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -63,7 +64,7 @@ func newResolver(s *Stack, doh string) *Resolver {
 		Transport: &http.Transport{
 			DialContext: (&net.Dialer{
 				Timeout: s.opts.Timeout,
-				Control: bindToDevice(s.device),
+				Control: BindToDevice(s.device),
 			}).DialContext,
 			TLSHandshakeTimeout: s.opts.Timeout,
 			ForceAttemptHTTP2:   true,
@@ -80,10 +81,7 @@ func (r *Resolver) warmup(ctx context.Context) {
 		return
 	case "auto":
 		for _, c := range DefaultDoHResolvers {
-			probe, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
-			addrs, err := r.queryDoH(probe, c.URL, "www.google.com", V4)
-			cancel()
-			if err == nil && len(addrs) > 0 {
+			if _, err := r.queryDoH(ctx, c.URL, "www.google.com", V4); err == nil {
 				r.mu.Lock()
 				r.dohURL, r.dohName = c.URL, c.Name
 				r.mu.Unlock()
@@ -91,6 +89,11 @@ func (r *Resolver) warmup(ctx context.Context) {
 			}
 		}
 	default:
+		if _, err := r.queryDoH(ctx, r.requestC, "www.google.com", V4); err != nil {
+			fmt.Fprintf(os.Stderr, "geocheck: DoH resolver %s does not answer, using the system resolver: %v\n",
+				r.requestC, err)
+			return
+		}
 		r.mu.Lock()
 		r.dohURL, r.dohName = r.requestC, r.requestC
 		r.mu.Unlock()
@@ -211,6 +214,11 @@ func (r *Resolver) querySystem(ctx context.Context, host string, f Family) ([]ne
 
 // exchange performs one RFC 8484 wire-format query over HTTPS POST.
 func (r *Resolver) exchange(ctx context.Context, url, host string, qtype uint16) (*dns.Msg, error) {
+	// Well under the request's own budget, or a stalled server would leave the
+	// system resolver no time to answer instead.
+	ctx, cancel := context.WithTimeout(ctx, min(2500*time.Millisecond, r.stack.opts.Timeout/2))
+	defer cancel()
+
 	m := new(dns.Msg)
 	m.SetQuestion(dns.Fqdn(host), qtype)
 	m.RecursionDesired = true

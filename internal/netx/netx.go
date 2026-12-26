@@ -140,7 +140,7 @@ func (s *Stack) dialer(f Family) *net.Dialer {
 	d := &net.Dialer{
 		Timeout:   s.opts.Timeout,
 		KeepAlive: 30 * time.Second,
-		Control:   bindToDevice(s.device),
+		Control:   BindToDevice(s.device),
 	}
 	if local := s.LocalAddr(f); local.IsValid() {
 		d.LocalAddr = &net.TCPAddr{IP: local.AsSlice(), Zone: local.Zone()}
@@ -201,7 +201,7 @@ func (s *Stack) rawDial(ctx context.Context, f Family, target string) (net.Conn,
 	// tunnelled destination is pinned.
 	pd, err := proxy.SOCKS5("tcp", s.opts.Proxy, nil, &net.Dialer{
 		Timeout: s.opts.Timeout,
-		Control: bindToDevice(s.device),
+		Control: BindToDevice(s.device),
 	})
 	if err != nil {
 		return nil, err

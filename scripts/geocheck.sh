@@ -21,9 +21,34 @@ clear_screen() {
     printf '\033[3J\033[H\033[2J'
 }
 
+# True when the arguments ask for an SVG written to a file, not to stdout.
+wants_svg_file() {
+    prev=""
+    for arg in "$@"; do
+        case $prev in
+            --svg | -svg) [ "$arg" = "-" ] || return 0 ;;
+        esac
+        case $arg in
+            --svg=- | -svg=-) ;;
+            --svg=* | -svg=*) return 0 ;;
+        esac
+        prev=$arg
+    done
+    return 1
+}
+
 run_container() {
     engine=$1
     shift
+
+    # The container has its own filesystem, and --rm deletes it with the file.
+    if wants_svg_file "$@"; then
+        [ "$RUNTIME" = auto ] \
+            || die "--svg FILE would be written inside the container and lost.
+  Use '--svg - > FILE', or --runtime binary."
+        say "→ --svg FILE cannot leave a container; using the release binary"
+        return 1
+    fi
 
     tty_flags=""
     use_tty_stdin=0
@@ -42,6 +67,9 @@ run_container() {
     fi
 
     cap_flags="--cap-add=NET_RAW"
+
+    # Named without a value: passed through when set, left out when not.
+    env_flags="-e PROXYCHECK_API_KEY -e GEOCHECK_TWITCH_CHANNEL -e GEOCHECK_KINOPUB_TOKEN"
 
     pulled=0
     if ! "$engine" image inspect "$IMAGE" >/dev/null 2>&1; then
@@ -68,10 +96,10 @@ run_container() {
     set +e
     if [ "$use_tty_stdin" -eq 1 ]; then
         # shellcheck disable=SC2086
-        "$engine" run --rm $tty_flags $net_flags $cap_flags "$IMAGE" "$@" < /dev/tty
+        "$engine" run --rm $tty_flags $net_flags $cap_flags $env_flags "$IMAGE" "$@" < /dev/tty
     else
         # shellcheck disable=SC2086
-        "$engine" run --rm $tty_flags $net_flags $cap_flags "$IMAGE" "$@"
+        "$engine" run --rm $tty_flags $net_flags $cap_flags $env_flags "$IMAGE" "$@"
     fi
     status=$?
     set -e
@@ -120,7 +148,7 @@ run_download() {
     if [ "$RUNTIME" = "binary" ]; then
         say "→ fetching the release binary"
     else
-        say "→ no container runtime; fetching the release binary"
+        say "→ no usable container runtime; fetching the release binary"
     fi
 
     asset=$(platform_asset) \
@@ -240,10 +268,10 @@ main() {
 
     for candidate in docker podman; do
         if have "$candidate"; then
-            # This returns only when the image could not be pulled; on every
-            # other path it runs geocheck and exits. A second runtime would
-            # reach the same registry and fail the same way, so give up on
-            # containers here rather than trying podman next.
+            # This returns only when the image could not be pulled or the
+            # arguments need the host's files; on every other path it runs
+            # geocheck and exits. A second runtime would fail the same way, so
+            # give up on containers here rather than trying podman next.
             run_container "$candidate" "$@" || break
         fi
     done

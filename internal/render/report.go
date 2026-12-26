@@ -42,7 +42,8 @@ type Report struct {
 	TraceCap      mtr.Capability
 	Duration      time.Duration
 
-	// MaskIP hides the last octets of the public address in the header.
+	// MaskIP hides the last octets of the public address in the header. Set by
+	// Mask, which covers the rest of the report.
 	MaskIP bool
 	// TraceDetail prints the full hop table for every target.
 	TraceDetail bool

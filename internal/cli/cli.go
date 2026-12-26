@@ -195,7 +195,8 @@ Options:
   -6, --ipv6              test IPv6 only
   -i, --interface IF|IP   bind all traffic to an interface name or a local
                           source address (e.g. eth0, or 203.0.113.10)
-  -p, --proxy HOST:PORT   route checks through a SOCKS5 proxy
+  -p, --proxy HOST:PORT   route checks through a SOCKS5 proxy; path tracing
+                          is skipped, a proxy cannot carry it
       --doh MODE          DoH resolver: auto (default), off, or an https:// URL
   -t, --timeout SEC       per-request timeout (default 8)
   -g, --group GROUP       geo groups to run: all, services, geoip, cdn
@@ -220,7 +221,8 @@ Options:
                           player ($GEOCHECK_KINOPUB_TOKEN). Streams are only
                           issued to an account
       --no-rdns           skip reverse DNS for hops
-      --mask              mask the public address in the output
+      --mask              mask the public address in the output; the hops of
+                          a trace stay visible
   -j, --json              emit JSON
       --svg FILE          write the report as a self-contained SVG (- for stdout)
       --svg-base64        write that SVG base64-encoded to stdout
@@ -292,8 +294,10 @@ func emitSVG(o *options, report render.Report, findings []detect.Finding) (bool,
 // without exposing whoever runs it.
 func runDemo(o *options) error {
 	report := render.DemoReport(version.String())
-	report.MaskIP = o.mask
 	report.TraceDetail = o.detail
+	if o.mask {
+		render.Mask(&report, nil)
+	}
 
 	// The skip flags apply here too, so documentation can show one section at
 	// a time instead of a screenshot too tall to read.
@@ -332,6 +336,16 @@ func runDemo(o *options) error {
 var demoTimestamp = time.Date(2026, time.August, 17, 12, 0, 0, 0, time.UTC)
 
 func run(ctx context.Context, o *options) error {
+	// Before measuring, so that a bad path costs a second and not the report.
+	// Opened without truncating: an existing file stays intact until then.
+	if o.svgOut != "" && o.svgOut != "-" {
+		f, err := os.OpenFile(o.svgOut, os.O_WRONLY|os.O_CREATE, 0o666)
+		if err != nil {
+			return err
+		}
+		_ = f.Close()
+	}
+
 	start := time.Now()
 	out := render.NewOutput(os.Stdout)
 	prog := render.NewProgress(os.Stderr, !o.quiet && !o.jsonOut)
@@ -443,6 +457,13 @@ func run(ctx context.Context, o *options) error {
 		}()
 	}
 
+	// SOCKS5 carries neither ICMP nor a TTL, so a trace would leave the host
+	// directly and describe a path the proxied checks never take.
+	if o.proxy != "" && !o.noPath {
+		o.noPath = true
+		fmt.Fprintln(os.Stderr, "geocheck: connectivity checks skipped: a path cannot be traced through a SOCKS5 proxy")
+	}
+
 	if !o.noPath {
 		wg.Add(1)
 		go func() {
@@ -474,8 +495,10 @@ func run(ctx context.Context, o *options) error {
 		Trace:         traces,
 		TraceCap:      traceCap,
 		Duration:      time.Since(start),
-		MaskIP:        o.mask,
 		TraceDetail:   o.detail,
+	}
+	if o.mask {
+		render.Mask(&report, findings)
 	}
 
 	report.EmbedSVG = o.jsonOut && (o.svgB64 || o.svgURI)

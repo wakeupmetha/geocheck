@@ -325,7 +325,7 @@ func (t *Tracer) traceTCP(ctx context.Context, rep *Report) {
 	}
 	addr := net.JoinHostPort(rep.Resolved.String(), fmt.Sprint(port))
 
-	d := &net.Dialer{Timeout: t.cfg.Timeout}
+	d := &net.Dialer{Timeout: t.cfg.Timeout, Control: netx.BindToDevice(t.cfg.Interface)}
 	if t.cfg.SourceIP.IsValid() {
 		d.LocalAddr = &net.TCPAddr{IP: t.cfg.SourceIP.AsSlice()}
 	}

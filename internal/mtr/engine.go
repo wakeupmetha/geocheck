@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/remnawave/geocheck/internal/netx"
@@ -104,8 +105,9 @@ func newEngine(family netx.Family, src netip.Addr, iface string) (*engine, error
 		_ = e.v4.SetControlMessage(ipv4.FlagTTL, true)
 	}
 
-	if iface != "" {
-		e.bindInterface(iface)
+	if err := e.bindInterface(iface); err != nil {
+		_ = conn.Close()
+		return nil, err
 	}
 
 	go e.readLoop()
@@ -146,16 +148,29 @@ func (e *engine) Raw() bool { return e.raw }
 // socket's own port so it can demultiplex replies itself.
 func (e *engine) idPreserved() bool { return e.raw || datagramKeepsICMPID }
 
-func (e *engine) bindInterface(name string) {
-	ifi, err := net.InterfaceByName(name)
-	if err != nil {
-		return
+// bindInterface pins the socket to a device exactly as the HTTP checks do, so
+// that a trace and the checks beside it leave through the same interface. The
+// source address alone does not decide that: the routing table does.
+func (e *engine) bindInterface(name string) error {
+	bind := netx.BindToDevice(name)
+	if bind == nil {
+		return nil
 	}
+	var inner net.PacketConn
 	if e.v6 != nil {
-		_ = e.v6.SetMulticastInterface(ifi)
-	} else if e.v4 != nil {
-		_ = e.v4.SetMulticastInterface(ifi)
+		inner = e.v6.PacketConn
+	} else {
+		inner = e.v4.PacketConn
 	}
+	sc, ok := inner.(syscall.Conn)
+	if !ok {
+		return fmt.Errorf("cannot bind %T to %s", inner, name)
+	}
+	rc, err := sc.SyscallConn()
+	if err != nil {
+		return err
+	}
+	return bind(e.family.Network("ip"), "", rc)
 }
 
 func (e *engine) Close() error {
