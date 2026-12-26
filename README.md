@@ -236,7 +236,8 @@ geocheck [options]
   -4, --ipv4              test IPv4 only
   -6, --ipv6              test IPv6 only
   -i, --interface IF|IP   bind all traffic to an interface name or a local source address
-  -p, --proxy HOST:PORT   route checks through a SOCKS5 proxy
+  -p, --proxy HOST:PORT   route checks through a SOCKS5 proxy; path tracing
+                          is skipped, a proxy cannot carry it
       --doh MODE          DoH resolver: auto (default), off, or an https:// URL
   -t, --timeout SEC       per-request timeout (default 8)
   -g, --group GROUP       geo groups to run: all, services, geoip, cdn

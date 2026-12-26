@@ -63,7 +63,7 @@ func newResolver(s *Stack, doh string) *Resolver {
 		Transport: &http.Transport{
 			DialContext: (&net.Dialer{
 				Timeout: s.opts.Timeout,
-				Control: bindToDevice(s.device),
+				Control: BindToDevice(s.device),
 			}).DialContext,
 			TLSHandshakeTimeout: s.opts.Timeout,
 			ForceAttemptHTTP2:   true,

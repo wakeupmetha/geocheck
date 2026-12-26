@@ -195,7 +195,8 @@ Options:
   -6, --ipv6              test IPv6 only
   -i, --interface IF|IP   bind all traffic to an interface name or a local
                           source address (e.g. eth0, or 203.0.113.10)
-  -p, --proxy HOST:PORT   route checks through a SOCKS5 proxy
+  -p, --proxy HOST:PORT   route checks through a SOCKS5 proxy; path tracing
+                          is skipped, a proxy cannot carry it
       --doh MODE          DoH resolver: auto (default), off, or an https:// URL
   -t, --timeout SEC       per-request timeout (default 8)
   -g, --group GROUP       geo groups to run: all, services, geoip, cdn
@@ -444,6 +445,13 @@ func run(ctx context.Context, o *options) error {
 			}
 			results = runner.Run(ctx, checks)
 		}()
+	}
+
+	// SOCKS5 carries neither ICMP nor a TTL, so a trace would leave the host
+	// directly and describe a path the proxied checks never take.
+	if o.proxy != "" && !o.noPath {
+		o.noPath = true
+		fmt.Fprintln(os.Stderr, "geocheck: connectivity checks skipped: a path cannot be traced through a SOCKS5 proxy")
 	}
 
 	if !o.noPath {
