@@ -336,6 +336,16 @@ func runDemo(o *options) error {
 var demoTimestamp = time.Date(2026, time.August, 17, 12, 0, 0, 0, time.UTC)
 
 func run(ctx context.Context, o *options) error {
+	// Before measuring, so that a bad path costs a second and not the report.
+	// Opened without truncating: an existing file stays intact until then.
+	if o.svgOut != "" && o.svgOut != "-" {
+		f, err := os.OpenFile(o.svgOut, os.O_WRONLY|os.O_CREATE, 0o666)
+		if err != nil {
+			return err
+		}
+		_ = f.Close()
+	}
+
 	start := time.Now()
 	out := render.NewOutput(os.Stdout)
 	prog := render.NewProgress(os.Stderr, !o.quiet && !o.jsonOut)
