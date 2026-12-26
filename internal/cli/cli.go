@@ -220,7 +220,8 @@ Options:
                           player ($GEOCHECK_KINOPUB_TOKEN). Streams are only
                           issued to an account
       --no-rdns           skip reverse DNS for hops
-      --mask              mask the public address in the output
+      --mask              mask the public address in the output; the hops of
+                          a trace stay visible
   -j, --json              emit JSON
       --svg FILE          write the report as a self-contained SVG (- for stdout)
       --svg-base64        write that SVG base64-encoded to stdout
@@ -292,8 +293,10 @@ func emitSVG(o *options, report render.Report, findings []detect.Finding) (bool,
 // without exposing whoever runs it.
 func runDemo(o *options) error {
 	report := render.DemoReport(version.String())
-	report.MaskIP = o.mask
 	report.TraceDetail = o.detail
+	if o.mask {
+		render.Mask(&report, nil)
+	}
 
 	// The skip flags apply here too, so documentation can show one section at
 	// a time instead of a screenshot too tall to read.
@@ -474,8 +477,10 @@ func run(ctx context.Context, o *options) error {
 		Trace:         traces,
 		TraceCap:      traceCap,
 		Duration:      time.Since(start),
-		MaskIP:        o.mask,
 		TraceDetail:   o.detail,
+	}
+	if o.mask {
+		render.Mask(&report, findings)
 	}
 
 	report.EmbedSVG = o.jsonOut && (o.svgB64 || o.svgURI)

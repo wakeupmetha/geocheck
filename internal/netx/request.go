@@ -3,6 +3,8 @@ package netx
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -56,6 +58,17 @@ func (r *Response) Text() string {
 // OK reports whether the status is in the 2xx range.
 func (r *Response) OK() bool { return r != nil && r.Status >= 200 && r.Status < 300 }
 
+// withoutURL replaces the *url.Error net/http wraps failures in with one naming
+// only the method and host. The full URL can carry an API key or the caller's
+// own address, and these errors end up in reports meant for sharing.
+func withoutURL(err error, method, host string) error {
+	var ue *url.Error
+	if !errors.As(err, &ue) {
+		return err
+	}
+	return fmt.Errorf("%s %s: %w", method, host, ue.Err)
+}
+
 // Do executes req over the given address family.
 func (s *Stack) Do(ctx context.Context, f Family, req Request) (*Response, error) {
 	method := req.Method
@@ -81,7 +94,7 @@ func (s *Stack) Do(ctx context.Context, f Family, req Request) (*Response, error
 
 	httpReq, err := http.NewRequestWithContext(ctx, method, req.URL, body)
 	if err != nil {
-		return nil, err
+		return nil, withoutURL(err, method, "")
 	}
 	if contentType != "" {
 		httpReq.Header.Set("Content-Type", contentType)
@@ -110,7 +123,7 @@ func (s *Stack) Do(ctx context.Context, f Family, req Request) (*Response, error
 
 	resp, err := client.Do(httpReq)
 	if err != nil {
-		return nil, err
+		return nil, withoutURL(err, method, httpReq.URL.Host)
 	}
 	// The body is only read, so a close error carries nothing actionable.
 	defer func() { _ = resp.Body.Close() }()

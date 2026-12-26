@@ -256,7 +256,8 @@ geocheck [options]
                           URL ($GEOCHECK_TWITCH_CHANNEL)
       --kinopub-token T   kinopub access token, to also test the kino.watch
                           player ($GEOCHECK_KINOPUB_TOKEN)
-      --mask              mask the public address in the output
+      --mask              mask the public address in the output; the hops of
+                          a trace stay visible
   -j, --json              emit JSON
       --svg FILE          write the report as a self-contained SVG (- for stdout)
       --svg-base64        write that SVG base64-encoded to stdout
