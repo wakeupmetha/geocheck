@@ -148,7 +148,7 @@ run_download() {
     if [ "$RUNTIME" = "binary" ]; then
         say "→ fetching the release binary"
     else
-        say "→ no container runtime; fetching the release binary"
+        say "→ no usable container runtime; fetching the release binary"
     fi
 
     asset=$(platform_asset) \
