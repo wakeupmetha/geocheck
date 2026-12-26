@@ -37,6 +37,7 @@ func TestMaskHidesPublicAddress(t *testing.T) {
 	r := Report{
 		Identity:   geo.Identity{IPv4: netip.MustParseAddr(ip)},
 		Interface:  ip,
+		Proxy:      ip + ":1080",
 		Reputation: &reputation.Info{Range: "203.0.113.0/24", Hostname: "host-203-0-113-7.example"},
 		Access: []access.Result{
 			{Detail: "token issued to 198.51.100.9, session exits " + ip},

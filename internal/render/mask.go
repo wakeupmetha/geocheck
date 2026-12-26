@@ -52,6 +52,8 @@ func Mask(r *Report, findings []detect.Finding) {
 	}
 
 	r.Interface = maskText(r.Interface, anyAddr)
+	// The proxy is often the very exit the services saw.
+	r.Proxy = maskText(r.Proxy, public)
 
 	r.ReputationErr = mask(r.ReputationErr)
 	if r.Reputation != nil {
